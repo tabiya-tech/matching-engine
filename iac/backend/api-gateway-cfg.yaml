@@ -152,10 +152,13 @@ paths:
           in: body
           required: true
           description: JSON array of MatchRequest (one object per user).
+          # API Gateway cannot map a repeated (array) body to its service config
+          # ("body field path 'body' must be a non-repeated message"), so the schema
+          # is declared as an object. The gateway passes the body through unchanged;
+          # the backend validates the actual array.
           schema:
-            type: array
-            items:
-              type: object
+            type: object
+            description: JSON array of MatchRequest
         - name: retrieve_top_k
           in: query
           required: false
