@@ -9,6 +9,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secret-scan:
+    uses: ./.github/workflows/secret-scan.yml
+
   backend-ci:
     uses: ./.github/workflows/backend-ci.yml
     secrets: inherit
