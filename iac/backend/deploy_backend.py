@@ -103,6 +103,70 @@ def _setup_api_gateway(
     return api_gateway
 
 
+def _setup_nat_gateway(
+        *,
+        environment_name: str,
+        gcp_project_id: str,
+        gcp_project_region: str,
+) -> tuple[gcp.compute.Network, gcp.compute.Subnetwork, list[pulumi.Resource]]:
+    """
+    Set up a Cloud NAT gateway with a static external IP address.
+
+    The Cloud Run service sends all of its outbound traffic through this gateway, so it always
+    leaves from the same IP address. That address can then be allow-listed on MongoDB Atlas.
+    Every environment gets its own network and IP, because all stacks share one GCP project.
+    ref: https://cloud.google.com/run/docs/configuring/static-outbound-ip
+    """
+    network = gcp.compute.Network(
+        f"{environment_name}-nat-gateway-network",
+        name=f"{environment_name}-nat-gateway-network",
+        project=gcp_project_id,
+        auto_create_subnetworks=False,
+    )
+
+    sub_network = gcp.compute.Subnetwork(
+        f"{environment_name}-nat-gateway-subnet",
+        name=f"{environment_name}-nat-gateway-subnet",
+        project=gcp_project_id,
+        region=gcp_project_region,
+        network=network.id,
+        # Cloud Run recommends at least a /26, since the instances it scales up take IPs from this range.
+        # ref: https://cloud.google.com/run/docs/configuring/vpc-direct-vpc#scale_up_and_scale_down
+        ip_cidr_range="10.0.0.0/26",
+    )
+
+    static_ip = gcp.compute.Address(
+        f"{environment_name}-nat-gateway-static-ip",
+        name=f"{environment_name}-nat-gateway-static-ip",
+        project=gcp_project_id,
+        region=gcp_project_region,
+    )
+
+    router = gcp.compute.Router(
+        f"{environment_name}-nat-gateway-router",
+        name=f"{environment_name}-nat-gateway-router",
+        project=gcp_project_id,
+        region=gcp_project_region,
+        network=network.id,
+    )
+
+    router_nat = gcp.compute.RouterNat(
+        f"{environment_name}-nat-gateway-nat",
+        name=f"{environment_name}-nat-gateway-nat",
+        project=gcp_project_id,
+        region=gcp_project_region,
+        router=router.name,
+        nat_ip_allocate_option="MANUAL_ONLY",
+        nat_ips=[static_ip.self_link],
+        source_subnetwork_ip_ranges_to_nat="ALL_SUBNETWORKS_ALL_IP_RANGES",
+        opts=pulumi.ResourceOptions(depends_on=[sub_network]),
+    )
+
+    # The IP to allow-list on MongoDB Atlas for this environment.
+    pulumi.export("cloudrun_egress_static_ip", static_ip.address)
+    return network, sub_network, [router_nat]
+
+
 def deploy_backend(*,
                    gcp_project_id: str,
                    gcp_project_region: str,
@@ -129,7 +193,13 @@ def deploy_backend(*,
         opts=pulumi.ResourceOptions(depends_on=[]),
     )
 
-    service = gcp.cloudrunv2.Service(
+    nat_network, nat_sub_network, nat_dependencies = _setup_nat_gateway(
+        environment_name=environment_name,
+        gcp_project_id=gcp_project_id,
+        gcp_project_region=gcp_project_region,
+    )
+
+    service =gcp.cloudrunv2.Service(
         f"{environment_name}-cloudrun-service",
         name=f"{environment_name}-cloudrun-service",
         project=gcp_project_id,
@@ -153,8 +223,18 @@ def deploy_backend(*,
                     envs=env_vars.get_env_vars(),
                 )
             ],
+            vpc_access=gcp.cloudrunv2.ServiceTemplateVpcAccessArgs(
+                network_interfaces=[
+                    gcp.cloudrunv2.ServiceTemplateVpcAccessNetworkInterfaceArgs(
+                        network=nat_network.id,
+                        subnetwork=nat_sub_network.id,
+                    )
+                ],
+                # Send all outbound traffic through the NAT gateway, so it leaves from the static IP.
+                egress="ALL_TRAFFIC",
+            ),
         ),
-        opts=pulumi.ResourceOptions(depends_on=[image]),
+        opts=pulumi.ResourceOptions(depends_on=[image, *nat_dependencies]),
     )
 
     pulumi.export("cloud_run_url", service.uri)
