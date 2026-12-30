@@ -1,0 +1,22 @@
+name: Temporary check of run-before-merge.sh
+on:
+  push:
+    branches: ["ci-check/run-before-merge-CORE-951"]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11', cache: pip, cache-dependency-path: backend/requirements-dev.txt}
+      - run: cd backend && python3.11 -m venv venv && . venv/bin/activate && pip install -q -r requirements-dev.txt
+      - run: ./run-before-merge.sh backend && git config core.hooksPath && git status --short
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: ./run-before-merge.sh frontend hooks && git status --short
