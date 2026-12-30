@@ -52,7 +52,8 @@ updates:
       prefix: "build"
       include: "scope"
 
-  # Base image
+  # Base image. CI sets its own Python version, which must match the one in backend/Dockerfile, so a new Python version
+  # is done by hand.
   - package-ecosystem: "docker"
     directory: "/backend"
     schedule:
@@ -65,6 +66,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     open-pull-requests-limit: 5
     labels: ["dependencies"]
     commit-message:
