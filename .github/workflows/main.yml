@@ -12,6 +12,17 @@ jobs:
   secret-scan:
     uses: ./.github/workflows/secret-scan.yml
 
+  # The commit-msg hook, which also checks the pull request titles
+  commit-msg-hook:
+    name: Commit-msg hook tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Commit-msg hook tests
+        run: python3 -m unittest discover -s .githooks
+
   backend-ci:
     uses: ./.github/workflows/backend-ci.yml
     secrets: inherit

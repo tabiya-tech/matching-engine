@@ -1,0 +1,51 @@
+name: Bug report
+description: Report something that isn't working as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please share as much detail as you can so we can reproduce and fix it.
+
+        **Found a security vulnerability?** Please don't report it here. Follow our [security policy](https://github.com/tabiya-tech/matching-engine/blob/main/SECURITY.md) instead.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the Tabiya Matching Engine does this affect?
+      options:
+        - Matching and ranking (POST /match)
+        - Jobs endpoints (GET /jobs, GET /jobs/stats)
+        - Languages / skill taxonomy
+        - Frontend
+        - Docker / Local setup
+        - Infrastructure (IaC)
+        - Documentation
+        - Not sure / Other
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this issue?
+      placeholder: |
+        1. Start the backend with '...'
+        2. Send a request to '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add any relevant logs, request/response payloads (without real user data), OS, or deployment details.
